@@ -275,11 +275,38 @@ function save_(auth, records) {
     });
 
     let count = 0;
-    names.forEach((name) => { count += upsert_(tables[name], records[name]); });
+    names.forEach((name) => {
+      const rows = name === 'hanchans' ? assignSeq_(tables.hanchans, records.hanchans, merged.hanchans) : records[name];
+      count += upsert_(tables[name], rows);
+    });
     return count;
   } finally {
     lock.releaseLock();
   }
+}
+
+// 半荘の番号（seq）を決める。2 台以上の端末が別々の卓を同時に入れると、どちらも「今の最後 ＋ 1」を送ってくるため、
+// 1 件ずつ処理される保存（LockService）の中で、対局ごとに重ならない番号にする。
+//   ・新しい半荘：送られた番号が今の最後より大きければそのまま、そうでなければ最後 ＋ 1（＝届いた順に後ろへ付く）。
+//     1 回の送信に複数あれば番号の小さい順に付けるので、圏外でまとめて入れた半荘も端末で入れた順のままになる
+//   ・既にある半荘：番号を変えない。端末は自分が付けた古い番号を持ったまま再送・編集してくることがあるため
+// merged は rows に既存の行を重ねたもの（並びは rows と同じ）。削除済みの半荘の番号も使い回さない
+function assignSeq_(table, rows, merged) {
+  const last = {};
+  table.rows.forEach((r) => { last[r.session_id] = Math.max(last[r.session_id] || 0, Number(r.seq) || 0); });
+  const assigned = {};
+  merged.filter((r) => !table.byId[r.id])
+    .sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0))
+    .forEach((r) => {
+      if (assigned[r.id]) return;
+      const max = last[r.session_id] || 0;
+      assigned[r.id] = Number(r.seq) > max ? Number(r.seq) : max + 1;
+      last[r.session_id] = assigned[r.id];
+    });
+  return rows.map((row) => {
+    const existing = table.byId[row.id];
+    return Object.assign({}, row, { seq: existing ? existing.seq : assigned[row.id] });
+  });
 }
 
 // 行がグループ G に属するかを判定する関数を返す。

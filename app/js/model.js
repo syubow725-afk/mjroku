@@ -23,19 +23,26 @@ export function memberName(tables, memberId) {
 export function sessionParticipants(tables, sessionId) {
   return Object.values(tables.participants)
     .filter((p) => alive(p) && p.session_id === sessionId)
-    .sort((a, b) => a.col_order - b.col_order);
+    .sort((a, b) => a.col_order - b.col_order || a.id.localeCompare(b.id)); // 2 台で同時に参加者を足すと列順が重なることがある
 }
 
 // 対局の半荘（回の順）。results は member_id → 成績行
+// seq は GAS が重ならないように付け直す。送信前の半荘はほかの端末の分と同じ番号のことがあるので、
+// 作った時刻と ID でも並べて、どの端末でも同じ順に見えるようにする
 export function sessionHanchans(tables, sessionId) {
   const hanchans = Object.values(tables.hanchans)
     .filter((h) => alive(h) && h.session_id === sessionId)
-    .sort((a, b) => a.seq - b.seq || String(a.created_at).localeCompare(String(b.created_at)));
+    .sort((a, b) => a.seq - b.seq || String(a.created_at).localeCompare(String(b.created_at)) || a.id.localeCompare(b.id));
   const byHanchan = new Map(hanchans.map((h) => [h.id, {}]));
   for (const r of Object.values(tables.results)) {
     if (alive(r) && byHanchan.has(r.hanchan_id)) byHanchan.get(r.hanchan_id)[r.member_id] = r;
   }
   return hanchans.map((hanchan) => ({ hanchan, results: byHanchan.get(hanchan.id) }));
+}
+
+// 新しい半荘に付ける番号。GAS に届くまでの仮の番号で、ほかの端末と重なれば GAS が後ろの番号にする
+export function nextSeq(tables, sessionId) {
+  return Math.max(0, ...sessionHanchans(tables, sessionId).map((hc) => hc.hanchan.seq)) + 1;
 }
 
 // 対局 1 日分を画面に出せる形にまとめる。summary は calc.summarizeSession の結果（参加者と同じ並び）

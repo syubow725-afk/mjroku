@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parsePt, formatPt, sum, fillMissing, rankByPt,
-  splitEvenly, allocateFees, ptToMoney, settle, summarizeSession,
+  splitEvenly, allocateFees, feeProblem, ptToMoney, settle, summarizeSession,
 } from '../app/js/calc.js';
 
 test('parsePt：現場の書き方を pt10 に変換する', () => {
@@ -167,4 +167,18 @@ test('summarizeSession：5 人なら抜け番の半荘は数えない', () => {
   assert.deepEqual(result.map((r) => r.pt10), [300, 300, -100, -300, -200]);
   assert.deepEqual(result.map((r) => r.fee), [2000, 2000, 2000, 2000, 2000]);
   assert.deepEqual(result[4].rankCounts, [0, 0, 0, 1]);
+});
+
+test('feeProblem：手入力の負担額が総額を超える・マイナスなら理由を返す（ほかの人がマイナス負担になるのを防ぐ）', () => {
+  // 直す前の不具合の形：総額 0 で 1 人に 500 が残ると、ほかの人が −160／−170／−170 になっていた
+  assert.match(feeProblem(0, [500, null, null, null]), /合計 500P が、総額 0P を超えています/);
+  assert.match(feeProblem(1000, [1500, null, null, null]), /合計 1,500P/);
+  assert.match(feeProblem(1000, [600, 500, null, null]), /合計 1,100P/);
+  assert.match(feeProblem(1000, [-100, null, null, null]), /マイナス/);
+  // 問題なし：ゲーム代なしの日、均等割り、特定の人だけ 0、1 人で全額、全員手入力
+  for (const [total, shares] of [[0, [null, null, null, null]], [0, [0, 0, null, null]], [9000, [null, null, null, null]],
+    [9000, [0, null, null, null]], [9000, [9000, null, null, null]], [9000, [3000, 2000, 2000, 2000]]]) {
+    assert.equal(feeProblem(total, shares), null);
+    assert.ok(allocateFees(total, shares).every((v) => v >= 0));
+  }
 });

@@ -104,6 +104,18 @@ export function allocateFees(total, shares) {
   return shares.map((v) => (v == null ? auto[next++] : v));
 }
 
+// ゲーム代の負担額が成り立たないときの理由。問題がなければ null。
+//   手入力の合計が総額を超えると、残りの人の負担がマイナス（お金をもらう側）になってしまうので保存させない
+//   （例：総額 0 のまま 1 人に 500 が残っている → ほかの人が −160／−170／−170）
+export function feeProblem(total, shares) {
+  const manual = shares.filter((v) => v != null);
+  if (manual.some((v) => v < 0)) return 'ゲーム代の負担額にマイナスは入れられません';
+  const manualSum = sum(manual);
+  if (manualSum <= total) return null;
+  const yen = (v) => v.toLocaleString('ja-JP');
+  return `個人の負担額の合計 ${yen(manualSum)}P が、総額 ${yen(total)}P を超えています`;
+}
+
 // ---------------------------------------------------------------------------
 // 精算（仕様書 7.1）
 // ---------------------------------------------------------------------------

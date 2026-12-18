@@ -1,9 +1,9 @@
 // 対局 1 日分の画面：入力表（半荘ごとの pt と精算）、半荘の入力、チップ・ゲーム代の入力、画像で共有
 import { h, newId, setChildren, formatDate, formatMoney, signClass, readInt, toggleSign } from '../util.js';
-import { parsePt, formatPt, fillMissing, sum, allocateFees, describeRule } from '../calc.js';
+import { parsePt, formatPt, fillMissing, sum, allocateFees, feeProblem, describeRule } from '../calc.js';
 import {
   buildSession, memberName, toPt10, hanchanChanges, sessionRule, scoreEntries,
-  tableLabelOf, usedTableLabels, nextTableLabel, showTableChoice, tableDefaults,
+  tableLabelOf, usedTableLabels, nextTableLabel, showTableChoice, tableDefaults, nextSeq,
 } from '../model.js';
 import { getLastTable, setLastTable } from '../config.js';
 import { shareTable, drawTable } from '../share.js';
@@ -60,6 +60,8 @@ export function sessionView(ctx, sessionId) {
     title: formatDate(session.date),
     back: '#/sessions',
     live: true,
+    // 2 卓の日はほかの端末の入力も見えるように、開いている間は定期的に読み直す（app.js）
+    poll: usedTableLabels(hanchans).length > 0,
     body: h('div', null,
       h('div', { class: 'session-head' },
         session.title ? h('strong', null, session.title) : null,
@@ -337,7 +339,8 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
     }
 
     const hanchanId = target?.hanchan.id || newId('h');
-    const seq = target?.hanchan.seq ?? Math.max(0, ...model.hanchans.map((hc) => hc.hanchan.seq)) + 1;
+    // 画面を開いたまま打っている間にほかの端末の半荘が届くので、番号は保存するときの最新のデータで決める
+    const seq = target?.hanchan.seq ?? nextSeq(store.tables(), sessionId);
     store.write(hanchanChanges({
       sessionId,
       hanchanId,
@@ -421,6 +424,13 @@ export function chipsView(ctx, sessionId) {
       feeLine.className = 'total-line ng';
       return;
     }
+    const problem = feeProblem(gameFee, shares);
+    if (problem) {
+      rows.forEach((r) => { r.fee.placeholder = ''; });
+      feeLine.textContent = problem;
+      feeLine.className = 'total-line ng';
+      return;
+    }
     const fees = allocateFees(gameFee, shares);
     rows.forEach((r, i) => { r.fee.placeholder = shares[i] == null ? `自動 ${fees[i]}` : ''; });
     const total = sum(fees);
@@ -435,6 +445,11 @@ export function chipsView(ctx, sessionId) {
     const shares = rows.map((r) => readInt(r.fee.value));
     if (values.some(Number.isNaN) || shares.some(Number.isNaN)) {
       alert('整数で入れてください');
+      return;
+    }
+    const problem = feeProblem(gameFee, shares);
+    if (problem) {
+      alert(`${problem}。\n負担額を直すか、「対局情報」でゲーム代の総額を直してください。`);
       return;
     }
     const chipTotal = sum(filled);

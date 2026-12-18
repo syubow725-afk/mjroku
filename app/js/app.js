@@ -77,6 +77,7 @@ const switchEl = document.getElementById('group-switch');
 // 画面は { title, body, back?, live?, update? } を返す。
 //   live   … データが変わったら作り直して良い画面（入力欄のない一覧など）
 //   update … 作り直さずに一部だけ最新にする関数（入力中の内容を消さないため）
+//   poll   … 開いている間、送信待ちがなくても 1 分ごとに読み直す画面（2 卓の日の対局画面）
 let current = null;
 let currentTab = 'sessions';
 
@@ -180,13 +181,13 @@ document.addEventListener('focusout', () => {
 // キーボードの高さが変わったとき（候補の段が出る・消えるなど）も寄せ直す
 window.visualViewport?.addEventListener('resize', centerField);
 
-// 同期のきっかけ：起動時、電波の復帰、アプリに戻ったとき、送信待ちがある間の定期再送
+// 同期のきっかけ：起動時、電波の復帰、アプリに戻ったとき、送信待ちがある間の定期再送、2 卓の日の対局画面の定期読み直し
 window.addEventListener('online', () => store.sync());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') store.sync();
 });
 setInterval(() => {
-  if (store.totalPending() > 0) store.sync();
+  if (store.totalPending() > 0 || (current?.poll && document.visibilityState === 'visible')) store.sync();
 }, 60000);
 
 // 配布元が決めた接続先があれば先に読む（Cloudflare Pages の版。手元で動かすときは無いので、設定画面で URL を入れる）

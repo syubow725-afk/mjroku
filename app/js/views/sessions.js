@@ -1,6 +1,6 @@
 // 対局の一覧（履歴・絞り込み・集計）と、対局の作成・編集画面
 import { h, setChildren, newId, todayStr, formatDate, formatMoney, signClass, readInt } from '../util.js';
-import { formatPt } from '../calc.js';
+import { formatPt, feeProblem } from '../calc.js';
 import { getConfig, isConfigured } from '../config.js';
 import {
   buildSession, memberName, sessionChanges, ruleSnapshot, filterSessions, aggregate, sessionRule, recomputeScoreResults, effectiveCarryovers,
@@ -261,6 +261,13 @@ export function sessionFormView(ctx, sessionId) {
     }
     if (selected.length < 4) {
       alert('参加者を 4 人以上選んでください');
+      return;
+    }
+    // 総額を下げたとき、前に入れた個人の負担額が総額を超えていれば止める（ほかの人の負担がマイナスになるため）
+    const shares = allParticipants.filter((p) => selected.includes(p.member_id) && !p.deleted).map((p) => p.fee_share ?? null);
+    const problem = feeProblem(values.game_fee, shares);
+    if (problem) {
+      alert(`${problem}。\n先に「チップ・ゲーム代」で個人の負担額を消してから、総額を直してください。`);
       return;
     }
     const chosen = rules.read();
