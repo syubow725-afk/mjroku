@@ -121,7 +121,7 @@ const SLOT_PREFIX = 'mjroku.store.';
 const LEGACY_KEY = 'mjroku.store'; // v0.6.0 までの置き場（グループは 1 つだけだった）
 
 function emptySlot() {
-  return { server: emptyTables(), outbox: emptyTables(), group: null, role: 'member', groups: null, lastSync: null };
+  return { server: emptyTables(), outbox: emptyTables(), group: null, role: 'member', groups: null, features: {}, lastSync: null };
 }
 
 function defaultStorage() {
@@ -145,6 +145,7 @@ export class Store {
     this.group = null;      // { id, name, min_games, has_passcode }
     this.role = 'member';   // 'member'／'admin'（GAS が合言葉から決める。表示の切り替えにだけ使い、権限の判定は GAS が行う）
     this.groups = null;     // 管理者のときだけ、全グループの一覧
+    this.features = {};     // GAS（シート）が対応している機能。古い GAS は返さないので空になる
     this.lastSync = null;   // 最後に load できた時刻
     this.syncing = false;
     this.error = null;
@@ -176,7 +177,7 @@ export class Store {
   }
 
   useSlot(slot) {
-    ({ server: this.server, outbox: this.outbox, group: this.group, role: this.role, groups: this.groups, lastSync: this.lastSync } = slot);
+    ({ server: this.server, outbox: this.outbox, group: this.group, role: this.role, groups: this.groups, features: this.features, lastSync: this.lastSync } = slot);
     this.view = null;
   }
 
@@ -201,7 +202,7 @@ export class Store {
 
   persist() {
     this.writeSlot(this.slotId, {
-      server: this.server, outbox: this.outbox, group: this.group, role: this.role, groups: this.groups, lastSync: this.lastSync,
+      server: this.server, outbox: this.outbox, group: this.group, role: this.role, groups: this.groups, features: this.features, lastSync: this.lastSync,
     });
   }
 
@@ -423,7 +424,7 @@ export class Store {
       if (seq !== this.seq) return; // 前のグループのデータなので捨てる
       if (res.group.id !== this.slotId) this.adopt(res.group.id);
       // 中身が前回と同じなら画面を作り直さない（タップ中のボタンを消さないため）
-      const json = JSON.stringify([res.group, res.role, res.groups, res.data]);
+      const json = JSON.stringify([res.group, res.role, res.groups, res.features, res.data]);
       changed = json !== this.loadedJson;
       this.loadedJson = json;
       // 端末の中身はシートの今の中身に置き換える（シートで行ごと消した行は、ここで端末からも消える）。
@@ -438,6 +439,7 @@ export class Store {
       this.group = res.group;
       this.role = res.role === 'admin' ? 'admin' : 'member';
       this.groups = res.groups || null;
+      this.features = res.features || {};
       this.lastSync = new Date().toISOString();
       this.error = saveError && !pruned ? `送れない変更があります：${saveError.message}` : null;
       this.persist();

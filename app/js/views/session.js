@@ -1,8 +1,17 @@
 // 対局 1 日分の画面：入力表（半荘ごとの pt と精算）、半荘の入力、チップ・ゲーム代の入力、画像で共有
-import { h, newId, formatDate, formatMoney, signClass, readInt, toggleSign } from '../util.js';
+import { h, newId, setChildren, formatDate, formatMoney, signClass, readInt, toggleSign } from '../util.js';
 import { parsePt, formatPt, fillMissing, sum, allocateFees, describeRule } from '../calc.js';
-import { buildSession, memberName, toPt10, hanchanChanges, sessionRule, scoreEntries } from '../model.js';
+import {
+  buildSession, memberName, toPt10, hanchanChanges, sessionRule, scoreEntries,
+  tableLabelOf, usedTableLabels, nextTableLabel, showTableChoice, tableDefaults,
+} from '../model.js';
+import { getLastTable, setLastTable } from '../config.js';
 import { shareTable, drawTable } from '../share.js';
+
+// 卓の名札。名札のない半荘では何も出さない
+function tableTag(label) {
+  return label ? h('span', { class: 'table-tag' }, label) : null;
+}
 
 // ---------------------------------------------------------------------------
 // 入力表
@@ -23,7 +32,7 @@ export function sessionView(ctx, sessionId) {
     const pts = Object.values(hc.results).map((r) => toPt10(r.pt));
     const ok = sum(pts) === 0;
     return h('tr', { class: ok ? 'tap' : 'tap warn', onclick: () => ctx.go(`#/session/${sessionId}/hanchan/${hc.hanchan.id}`) },
-      h('th', null, ok ? i + 1 : `${i + 1}!`),
+      h('th', null, ok ? i + 1 : `${i + 1}!`, tableTag(tableLabelOf(hc.hanchan))),
       participants.map((p) => {
         const r = hc.results[p.member_id];
         if (!r) return cell('—', 'muted');
@@ -91,17 +100,20 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
   const rule = sessionRule(model.session);
   const scoreTotalH = (rule.start * 4) / 100; // 4 人の素点の合計（100 点単位）。25,000 持ちなら 1,000
 
-  // 入力方式：編集ならその半荘の方式、新規なら前の半荘と同じ方式
-  let mode = target?.hanchan.input_mode || model.hanchans.at(-1)?.hanchan.input_mode || 'pt';
+  const memberIds = participants.map((p) => p.member_id);
 
-  // 対局する 4 人の初期値：編集なら入力済みの人、5 人以上の新規なら前の半荘と同じ顔ぶれ
+  // 卓：2 卓を回せる人数の対局だけ欄を出す。編集ならその半荘の卓、新規ならこの端末で前に選んだ卓 → 直前の半荘の卓
+  const withTables = showTableChoice({ supported: store.features.table_label, memberCount: participants.length, hanchans: model.hanchans });
+  let table = '';
+  if (target) table = tableLabelOf(target.hanchan);
+  else if (withTables) table = getLastTable(sessionId) ?? tableLabelOf(model.hanchans.at(-1)?.hanchan);
+
+  // 入力方式と対局する 4 人の初期値：編集なら入力済みのもの、新規なら同じ卓の直前の半荘と同じ（model.tableDefaults）
+  let defaults = tableDefaults({ memberIds, hanchans: model.hanchans, label: table });
+  let mode = target ? target.hanchan.input_mode || 'pt' : defaults.mode;
   let playing;
   if (target) playing = new Set(Object.keys(target.results));
-  else if (participants.length <= 4) playing = new Set(participants.map((p) => p.member_id));
-  else {
-    const prev = model.hanchans.at(-1);
-    playing = new Set(prev ? Object.keys(prev.results) : participants.slice(0, 4).map((p) => p.member_id));
-  }
+  else playing = new Set(participants.length <= 4 ? memberIds : defaults.playing);
 
   // 席（素点入力で使う）：編集なら入力済みの席、なければ列順に東南西北
   const seats = new Map();
@@ -254,6 +266,48 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
     return r.row;
   }));
 
+  // 卓の選択。新規で卓を変えたら、対局する人・入力方式・席をその卓の初期値に入れ替える。
+  // 編集では名札だけが変わる（入力済みの成績は動かさない）
+  const tableButtons = h('div', { class: 'picker' });
+  const tableNote = h('p', { class: 'muted small' });
+  const tableLabels = [...new Set(['A', 'B', ...usedTableLabels(model.hanchans), table].filter(Boolean))].sort();
+  const chooseTable = (label) => {
+    if (label === table) return;
+    table = label;
+    if (!target) {
+      defaults = tableDefaults({ memberIds, hanchans: model.hanchans, label });
+      mode = defaults.mode;
+      playing = new Set(defaults.playing);
+      seats.clear();
+      update();
+    }
+    renderTables();
+  };
+  function renderTables() {
+    const next = nextTableLabel(tableLabels);
+    setChildren(tableButtons,
+      ['', ...tableLabels].map((l) => h('button', {
+        type: 'button', class: l === table ? 'chip on' : 'chip', 'aria-pressed': String(l === table), onclick: () => chooseTable(l),
+      }, l || 'なし')),
+      next ? h('button', {
+        type: 'button', class: 'chip', 'aria-label': `${next} 卓を足す`,
+        onclick: () => { tableLabels.push(next); chooseTable(next); },
+      }, '＋') : null);
+    if (target) {
+      tableNote.textContent = '名札だけが変わります。成績はそのままです。';
+      return;
+    }
+    const name = table ? `${table} 卓` : '名札なし';
+    const who = {
+      table: '同じ卓の前回の 4 人を選んでいます。',
+      last: '直前の半荘の 4 人を選んでいます。',
+      free: `ほかの卓で打っていない人を選んでいます${defaults.playing.length < 4 ? `（${defaults.playing.length} 人）` : ''}。`,
+      first: '参加者の先頭の 4 人を選んでいます。',
+    }[defaults.from];
+    tableNote.textContent = `${name}の ${defaults.count + 1} 回目。${who}`;
+  }
+  if (withTables) renderTables();
+
   const save = () => {
     const { active, values, filled } = readActive();
     if (active.length !== 4) {
@@ -291,7 +345,9 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
       entries,
       inputMode: mode,
       existingResults: target ? Object.values(target.results) : [],
+      tableLabel: withTables ? table : undefined,
     }));
+    if (withTables && !target) setLastTable(sessionId, table);
     ctx.replace(`#/session/${sessionId}`);
   };
 
@@ -302,6 +358,7 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
   };
 
   const body = h('div', null,
+    withTables ? h('section', { class: 'card table-choice' }, h('h2', null, '卓'), tableButtons, tableNote) : null,
     h('div', { class: 'segmented' }, modeButtons.pt, modeButtons.score),
     h('section', { class: 'card' }, help, list, totalLine),
     h('button', { type: 'button', class: 'block', onclick: save }, '保存'),

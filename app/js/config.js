@@ -54,6 +54,21 @@ export function isSiteManaged() {
   try { return localStorage.getItem(SITE_KEY) === '1'; } catch { return false; }
 }
 
+// この端末で最後に選んだ卓。2 台で A 卓・B 卓を分けて入れるとき、毎回選び直さずに済むように覚えておく。
+// 覚えるのは直近の 1 対局分だけ（別の対局なら null）
+const TABLE_KEY = 'mjroku.lastTable';
+
+export function getLastTable(sessionId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TABLE_KEY) || 'null');
+    return saved?.sessionId === sessionId ? saved.label : null;
+  } catch { return null; }
+}
+
+export function setLastTable(sessionId, label) {
+  try { localStorage.setItem(TABLE_KEY, JSON.stringify({ sessionId, label })); } catch { /* 覚えられなくても選び直せる */ }
+}
+
 export function isConfigured(config = getConfig()) {
   return Boolean(config.gasUrl && config.passcode);
 }

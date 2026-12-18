@@ -77,7 +77,8 @@ export function sessionChanges({ session, memberIds, existing = [] }) {
 //   entries … 対局した人（入力表の列順）[{ memberId, pt10 }]。着順は pt の高い順、同 pt は列順が前の人が上
 //   existingResults … 編集時の既存の成績行。今回対局しなかった人の行は論理削除する
 //   inputMode … 'pt'（pt 直接入力）／'score'（素点入力。entries に seat・rawScore・rank も入れる）
-export function hanchanChanges({ sessionId, hanchanId, seq, entries, existingResults = [], inputMode = 'pt' }) {
+//   tableLabel … 卓の名札（'A' など。'' は名札なし）。省くと書かない＝シートの今の値を変えない
+export function hanchanChanges({ sessionId, hanchanId, seq, entries, existingResults = [], inputMode = 'pt', tableLabel }) {
   // 素点入力では席順で決めた着順をそのまま使う。pt 入力では pt から決める
   const ranks = entries.every((e) => e.rank != null) ? entries.map((e) => e.rank) : rankByPt(entries.map((e) => e.pt10));
   const results = entries.map((e, i) => ({
@@ -95,9 +96,65 @@ export function hanchanChanges({ sessionId, hanchanId, seq, entries, existingRes
     if (!playing.has(r.member_id) && !r.deleted) results.push({ id: r.id, deleted: true });
   }
   return {
-    hanchans: [{ id: hanchanId, session_id: sessionId, seq, input_mode: inputMode, deleted: false }],
+    hanchans: [{
+      id: hanchanId, session_id: sessionId, seq, input_mode: inputMode,
+      ...(tableLabel === undefined ? {} : { table_label: tableLabel }),
+      deleted: false,
+    }],
     results,
   };
+}
+
+// ---------------------------------------------------------------------------
+// 卓の名札（2 卓以上を並行して回す日。仕様書 5.5）
+//
+// 参加者は 1 つの対局に全員を入れ、半荘ごとに任意で名札（A、B、C…）を付ける。
+// 名札は表示と対局者の初期値にだけ使い、計・収支・集計は名札に関係なく打った半荘だけで決まる
+// ---------------------------------------------------------------------------
+
+// 2 卓を並行して回せる最少の人数。これより少ない対局では卓の欄を出さない
+export const TABLES_MIN_MEMBERS = 8;
+
+export const tableLabelOf = (hanchan) => String(hanchan?.table_label || '');
+
+// この対局で使っている名札（アルファベット順）。hanchans は sessionHanchans の結果
+export function usedTableLabels(hanchans) {
+  return [...new Set(hanchans.map((hc) => tableLabelOf(hc.hanchan)).filter(Boolean))].sort();
+}
+
+// 「＋」で足す次の名札。使っている中で一番後ろの文字の次（何もなければ A）。Z の次はない（null）
+export function nextTableLabel(labels) {
+  const last = labels.filter((l) => /^[A-Z]$/.test(l)).sort().at(-1);
+  if (!last) return 'A';
+  return last === 'Z' ? null : String.fromCharCode(last.charCodeAt(0) + 1);
+}
+
+// 卓の欄を出すか。supported はシートに列があるか（store.features.table_label）。
+// 途中で人数が減っても、名札の付いた半荘がある対局では出し続ける
+export function showTableChoice({ supported, memberCount, hanchans }) {
+  return Boolean(supported) && (memberCount >= TABLES_MIN_MEMBERS || usedTableLabels(hanchans).length > 0);
+}
+
+// 新しい半荘の初期値（対局する人と入力方式）を、選んだ卓から決める。
+//   memberIds … 参加者（列順）／hanchans … sessionHanchans の結果（回の順）／label … 選んだ名札（'' は名札なし）
+// 戻り値 { playing: [memberId], mode, count（その卓で入力済みの半荘の数）, from }
+//   from 'table' … 同じ卓の直前の半荘の 4 人
+//        'last'  … その卓は初めてで、ほかに名札の付いた卓もない → 直前の半荘の 4 人（1 卓から分けるときの続き）
+//        'free'  … その卓は初めてで、ほかの卓がある → ほかの卓の直前の半荘で打っていない人（列順に 4 人まで）
+//        'first' … 半荘がまだない → 列順の先頭 4 人
+// 名札を使わない対局では label は常に ''、半荘もすべて名札なしなので、今までと同じ「直前の半荘の 4 人」になる
+export function tableDefaults({ memberIds, hanchans, label = '' }) {
+  const mode = (hc) => hc?.hanchan.input_mode || 'pt';
+  const players = (hc) => Object.keys(hc.results);
+  const same = hanchans.filter((hc) => tableLabelOf(hc.hanchan) === label);
+  if (same.length) return { playing: players(same.at(-1)), mode: mode(same.at(-1)), count: same.length, from: 'table' };
+  const last = hanchans.at(-1);
+  if (!last) return { playing: memberIds.slice(0, 4), mode: 'pt', count: 0, from: 'first' };
+  // 同時に 2 つの卓では打てないので、ほかの卓で今打っている人（それぞれの直前の半荘の 4 人）を除く
+  const others = usedTableLabels(hanchans);
+  if (!others.length) return { playing: players(last), mode: mode(last), count: 0, from: 'last' };
+  const busy = new Set(others.flatMap((l) => players(hanchans.filter((hc) => tableLabelOf(hc.hanchan) === l).at(-1))));
+  return { playing: memberIds.filter((id) => !busy.has(id)).slice(0, 4), mode: mode(last), count: 0, from: 'free' };
 }
 
 // 素点入力の 4 人分から、pt と着順を付けた entries（hanchanChanges に渡す形）を作る。

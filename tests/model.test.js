@@ -644,3 +644,66 @@ test('defaultPreset：新しい対局のルールは、本アプリで作った�
   // スナップショットが壊れていれば名前で探す
   assert.equal(presetOfSession(presets, { rule_snapshot: '{', rule_name: 'Mリーグ' }).id, 'r_mleague');
 });
+
+// ---- 卓の名札（2 卓以上を並行して回す日） ----
+
+const hc = (id, four, { table, mode = 'pt' } = {}) => ({
+  hanchan: { id, input_mode: mode, ...(table === undefined ? {} : { table_label: table }) },
+  results: Object.fromEntries([...four].map((m) => [m, { member_id: m }])),
+});
+const TEN = [...'abcdefghij'];
+const four = (d) => [...d.playing].sort().join('');
+
+test('tableDefaults：卓を選ぶと、同じ卓の直前の半荘の 4 人と入力方式になる（交互に入れても入れ替わらない）', async () => {
+  const { tableDefaults } = await import('../app/js/model.js');
+  const hanchans = [hc('1', 'abcd', { table: 'A' }), hc('2', 'efgh', { table: 'B', mode: 'score' }), hc('3', 'abci', { table: 'A' }), hc('4', 'efgj', { table: 'B', mode: 'score' })];
+  const a = tableDefaults({ memberIds: TEN, hanchans, label: 'A' });
+  assert.deepEqual([four(a), a.mode, a.count, a.from], ['abci', 'pt', 2, 'table']);
+  const b = tableDefaults({ memberIds: TEN, hanchans, label: 'B' });
+  assert.deepEqual([four(b), b.mode, b.count, b.from], ['efgj', 'score', 2, 'table']);
+  // 3 つ目の卓：A・B で今打っていない人だけ（d と h）。4 人に足りなければ足りないまま（残りは手で選ぶ）
+  const c = tableDefaults({ memberIds: TEN, hanchans, label: 'C' });
+  assert.deepEqual([four(c), c.count, c.from], ['dh', 0, 'free']);
+});
+
+test('tableDefaults：1 卓で始めて途中から 2 卓に分ける。A は直前の 4 人、B は A で打っていない人', async () => {
+  const { tableDefaults } = await import('../app/js/model.js');
+  const before = [hc('1', 'abcd'), hc('2', 'abce')];
+  const a = tableDefaults({ memberIds: TEN, hanchans: before, label: 'A' });
+  assert.deepEqual([four(a), a.from], ['abce', 'last']);
+  const b = tableDefaults({ memberIds: TEN, hanchans: [...before, hc('3', 'abce', { table: 'A' })], label: 'B' });
+  assert.deepEqual([four(b), b.from], ['dfgh', 'free']);
+});
+
+test('tableDefaults：名札を使わない対局は、今までどおり直前の半荘の 4 人（なければ先頭の 4 人）', async () => {
+  const { tableDefaults } = await import('../app/js/model.js');
+  assert.deepEqual(tableDefaults({ memberIds: TEN, hanchans: [] }), { playing: [...'abcd'], mode: 'pt', count: 0, from: 'first' });
+  // 列ができる前の行（table_label がない）と、列ができた後の空欄は同じ扱い
+  for (const table of [undefined, '']) {
+    const d = tableDefaults({ memberIds: TEN, hanchans: [hc('1', 'abcd', { table }), hc('2', 'cdef', { table, mode: 'score' })] });
+    assert.deepEqual([four(d), d.mode], ['cdef', 'score']);
+  }
+});
+
+test('卓の名札：次の名札と、欄を出す条件（8 人以上。名札があれば人数が減っても出す。シートに列がなければ出さない）', async () => {
+  const { nextTableLabel, usedTableLabels, showTableChoice } = await import('../app/js/model.js');
+  assert.equal(nextTableLabel([]), 'A');
+  assert.equal(nextTableLabel(['A', 'B']), 'C');
+  assert.equal(nextTableLabel(['Z']), null);
+  const labelled = [hc('1', 'efgh', { table: 'B' }), hc('2', 'abcd', { table: 'A' }), hc('3', 'abcd')];
+  assert.deepEqual(usedTableLabels(labelled), ['A', 'B']);
+  const show = (supported, memberCount, hanchans = []) => showTableChoice({ supported, memberCount, hanchans });
+  assert.equal(show(true, 8), true);
+  assert.equal(show(true, 7), false);
+  assert.equal(show(true, 4), false);
+  assert.equal(show(true, 7, labelled), true);
+  assert.equal(show(undefined, 10), false, '古い GAS（features を返さない）');
+});
+
+test('hanchanChanges：名札は渡したときだけ書く（渡さなければ今までと同じ行で、シートの値を変えない）', () => {
+  const entries = [...'abcd'].map((memberId, i) => ({ memberId, pt10: [300, 100, -100, -300][i] }));
+  const base = { sessionId: 's_1', hanchanId: 'h_1', seq: 1, entries };
+  assert.deepEqual(hanchanChanges(base).hanchans[0], { id: 'h_1', session_id: 's_1', seq: 1, input_mode: 'pt', deleted: false });
+  assert.equal(hanchanChanges({ ...base, tableLabel: 'B' }).hanchans[0].table_label, 'B');
+  assert.equal(hanchanChanges({ ...base, tableLabel: '' }).hanchans[0].table_label, '', '「なし」に戻せる');
+});

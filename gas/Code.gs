@@ -50,7 +50,8 @@ const TABLES = {
     ['id', 's'], ['session_id', 's'], ['member_id', 's'],
     ['col_order', 'n'], ['chips', 'n'], ['fee_share', 'n'],
   ],
-  hanchans: [['id', 's'], ['session_id', 's'], ['seq', 'n'], ['input_mode', 's']],
+  // table_label：2 卓以上を並行して回す日の卓の名札（"A"、"B"…）。空なら 1 卓（今までどおり）
+  hanchans: [['id', 's'], ['session_id', 's'], ['seq', 'n'], ['input_mode', 's'], ['table_label', 's']],
   results: [
     ['id', 's'], ['hanchan_id', 's'], ['member_id', 's'], ['seat', 'n'],
     ['raw_score', 'n'], ['pt', 'n'], ['rank', 'n'],
@@ -197,7 +198,12 @@ function load_(auth) {
   const group = auth.group;
   const G = group.id;
   const t = {};
-  WRITABLE.forEach((name) => { t[name] = readTableIfAny_(name).rows; });
+  const headers = {};
+  WRITABLE.forEach((name) => {
+    const table = readTableIfAny_(name);
+    t[name] = table.rows;
+    headers[name] = table.header;
+  });
 
   const groupMembers = t.group_members.filter((r) => r.group_id === G);
   const memberIds = new Set(groupMembers.map((r) => r.member_id));
@@ -211,6 +217,8 @@ function load_(auth) {
     role: auth.role,
     // 管理者には切り替え先のグループの一覧を返す。メンバーには自分のグループしか見せない
     groups: auth.role === 'admin' ? listGroups_() : null,
+    // シートが対応している機能。列がないまま保存すると値が黙って捨てられるので、アプリは true のときだけ卓の欄を出す
+    features: { table_label: headers.hanchans.indexOf('table_label') >= 0 },
     data: {
       members: t.members.filter((r) => memberIds.has(r.id)),
       group_members: groupMembers,
