@@ -28,3 +28,18 @@ test('buildSite：環境変数 GAS_URL を site.json に書く。無い・形が
   assert.throws(() => buildSite({ GAS_URL: 'https://example.com/' }, empty), /形が違います/);
   assert.equal(existsSync(join(empty, 'site.json')), false);
 });
+
+test('buildSite：main 以外のブランチは確認用の GAS だけにつなぎ、本番の GAS_URL には決してつながない', () => {
+  const TEST_URL = 'https://script.google.com/macros/s/AKfy_test-copy_456/exec';
+  const dir = mkdtempSync(join(tmpdir(), 'mjroku-site-'));
+  const gasUrl = () => JSON.parse(readFileSync(join(dir, 'site.json'), 'utf8')).gasUrl;
+  // プレビュー用の変数が無い・本番と同じなら、公開を止める
+  assert.throws(() => buildSite({ CF_PAGES_BRANCH: 'feature/tables', GAS_URL: URL }, dir), /GAS_URL_PREVIEW がありません/);
+  assert.throws(() => buildSite({ CF_PAGES_BRANCH: 'feature/tables', GAS_URL: URL, GAS_URL_PREVIEW: URL }, dir), /本番の GAS_URL と同じ/);
+  assert.equal(existsSync(join(dir, 'site.json')), false);
+  buildSite({ CF_PAGES_BRANCH: 'feature/tables', GAS_URL: URL, GAS_URL_PREVIEW: TEST_URL }, dir);
+  assert.equal(gasUrl(), TEST_URL);
+  // 本番（main）は、プレビュー用の変数があっても GAS_URL を使う
+  buildSite({ CF_PAGES_BRANCH: 'main', GAS_URL: URL, GAS_URL_PREVIEW: TEST_URL }, dir);
+  assert.equal(gasUrl(), URL);
+});

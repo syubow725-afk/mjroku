@@ -4,6 +4,7 @@ docs/
 
 # clasp を使う場合の個人設定（スクリプト ID を含む）
 .clasp.json
+.clasp-test.json
 .clasprc.json
 
 node_modules/
