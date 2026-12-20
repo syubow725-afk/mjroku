@@ -16,7 +16,7 @@ import { carryListView, carryEditView } from './views/carry.js';
 import { importView } from './views/import.js';
 
 // sw.js の CACHE_VERSION と揃えて上げる
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.1.0';
 
 const store = new Store({
   api,
