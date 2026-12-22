@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>見た目の案</title>
+<!-- 見た目の案（2026-12-22）。本物の style.css に、案の CSS を重ねて見せる。計算・データ・GAS には触らない。
+     データはすべて作り物。施主の OK のあと、案に沿ってアプリ本体を直し、このフォルダは main に入れる前に消す -->
+<link rel="stylesheet" href="../css/style.css">
+<style>
+/* ---- 案 1：文字の大きさ。基準（--fs）に対する比で決め、「標準／大」は基準だけを切り替える ---- */
+:root { --fs: 17px; }                 /* 案の標準（今は 16px）*/
+:root.big { --fs: 19px; }             /* 大 */
+:root.now { --fs: 16px; }             /* 比較用：今の大きさ */
+html, body { font-size: var(--fs); }
+.small, .list-sub, .field span, .rule-line, .preview { font-size: calc(var(--fs) * 0.88); }   /* 今 13px → 15px */
+.tag, .stat-label, .version, .chart-legend, .sync { font-size: calc(var(--fs) * 0.8); }      /* 今 12px → 13.6px */
+.card h2 { font-size: calc(var(--fs) * 1.0); }                                               /* 今 15px → 17px */
+input, select, textarea, button, .button { font-size: max(16px, calc(var(--fs) * 0.95)); }  /* 16px 未満にしない（iOS の自動拡大） */
+:root.now .small, :root.now .list-sub, :root.now .field span, :root.now .rule-line { font-size: 13px; }
+:root.now .tag, :root.now .stat-label { font-size: 12px; }
+:root.now .card h2 { font-size: 15px; }
+
+/* ---- 見本の操作欄 ---- */
+.mock-bar { position: sticky; top: 0; z-index: 20; display: grid; gap: 6px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.mock-bar .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mock-bar .row > span { min-width: 3.5em; color: var(--muted); font-size: 14px; }
+.mock-bar button { padding: 4px 10px; font-size: 15px; }
+.mock-bar button.on { background: var(--accent); color: var(--accent-text); }
+.mock-bar button:not(.on) { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.mock-label { margin: 18px 0 -4px; font-weight: bold; color: var(--accent); }
+.mock-note { margin: 0; color: var(--muted); font-size: calc(var(--fs) * 0.88); }
+
+/* ---- 案 2：対局の一覧。1 段目に日付・タイトル・半荘数、その下に名前と収支を 4 列でそろえる ---- */
+.s-card { display: block; padding: 12px 12px 10px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; color: var(--text); text-decoration: none; }
+.s-head { display: flex; align-items: baseline; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.s-head strong { font-size: calc(var(--fs) * 1.06); }
+.s-head .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-head .count { color: var(--muted); font-size: calc(var(--fs) * 0.88); white-space: nowrap; }
+.s-people { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; align-items: end; }
+:root.big .s-people { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.s-person { min-width: 0; }
+/* 長い名前は切らずに 2 行まで折り返す（名前の段の高さは行ごとにそろう） */
+.s-person .name, .h-cell .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; }
+.s-person .name { color: var(--muted); font-size: calc(var(--fs) * 0.82); }
+.s-person .money { font-weight: bold; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---- 案 3-A：今の横長の表のまま大きく。名前の列幅を詰め、左の回の列を固定 ---- */
+.wide table.score td { font-size: calc(var(--fs) * 1.0); min-width: 3.4em; padding: 9px 5px; }
+.wide table.score thead th { font-size: calc(var(--fs) * 0.82); max-width: 4.6em; }
+.wide table.score th:first-child { font-size: calc(var(--fs) * 0.82); }
+
+/* ---- 案 3-B：半荘ごとに区切り、打った 4 人だけを「名前と pt」で 2 段に ---- */
+.h-list { display: grid; gap: 6px; }
+.h-card { display: grid; grid-template-columns: 2.6em 1fr; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.h-no { text-align: center; color: var(--muted); font-size: calc(var(--fs) * 0.88); line-height: 1.2; }
+.h-no .table-tag { margin: 2px 0 0; }
+.h-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 6px; align-items: end; } /* 名前が 2 行になっても pt の高さをそろえる */
+.h-cell { min-width: 0; text-align: center; }
+.h-cell .name { color: var(--muted); font-size: calc(var(--fs) * 0.82); }
+.h-cell .pt { font-size: calc(var(--fs) * 1.06); font-variant-numeric: tabular-nums; }
+.h-cell.top .pt { font-weight: bold; }
+.h-sum { width: 100%; border-collapse: collapse; background: var(--surface); font-variant-numeric: tabular-nums; }
+.h-sum th, .h-sum td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.h-sum th:first-child { text-align: left; font-weight: normal; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
+.h-sum thead th { color: var(--muted); font-weight: normal; font-size: calc(var(--fs) * 0.82); }
+.h-sum td.balance { font-weight: bold; }
+</style>
+</head>
+<body>
+<header class="appbar"><h1 id="title">見た目の案</h1><span class="sync">見本</span></header>
+<div class="mock-bar">
+  <div class="row"><span>文字</span><button data-fs="now">今</button><button data-fs="" class="on">案の標準</button><button data-fs="big">大</button></div>
+  <div class="row"><span>人数</span><button data-n="4">4 人</button><button data-n="5">5 人</button><button data-n="10" class="on">10 人</button></div>
+  <div class="row"><span>表</span><button data-plan="A">A 横長のまま</button><button data-plan="B" class="on">B 半荘ごと</button></div>
+</div>
+<main id="main"></main>
+<script type="module">
+import { formatPt } from '../js/calc.js';
+import { formatMoney, signClass, h, setChildren } from '../js/util.js';
+
+// 作り物のデータ（実在の名前は使わない）。10 人・2 卓・12 半荘。途中で来た人（ソラ・ウミ）と帰った人（ハル）がいる
+const NAMES = ['ハル', 'ナツ', 'アキ', 'フユ', 'ミナミカゼ', 'ヤマ', 'カワ', 'モリ', 'ソラ', 'ウミ'];
+const PLAYS = [
+  ['A', [0, 1, 2, 3], [45, 12, -18, -39]], ['B', [4, 5, 6, 7], [52, 8, -21, -39]],
+  ['A', [0, 1, 2, 3], [-28, 36, 9, -17]], ['B', [4, 5, 6, 7], [-12, 41, 3, -32]],
+  ['A', [1, 2, 3, 8], [22, -9, 30, -43]], ['B', [4, 5, 6, 7], [15, -26, 47, -36]],
+  ['A', [1, 2, 3, 8], [-31, 58, 4, -31]], ['B', [4, 6, 7, 9], [33, -14, 20, -39]],
+  ['A', [1, 2, 3, 8], [12, -40, 51, -23]], ['B', [4, 5, 6, 9], [-22, 18, 39, -35]],
+  ['A', [1, 2, 3, 8], [26, 14, -8, -32]], ['B', [5, 6, 7, 9], [44, -11, 2, -35]],
+];
+const SMALL = [[null, [0, 1, 2, 3], [45, 12, -18, -39]], [null, [0, 1, 2, 4], [-28, 36, 9, -17]], [null, [1, 2, 3, 4], [22, -9, 30, -43]],
+  [null, [0, 2, 3, 4], [31, -58, 4, 23]], [null, [0, 1, 3, 4], [12, -40, 51, -23]]];
+
+const state = { fs: '', n: 10, plan: 'B' };
+
+function session(n) {
+  const names = NAMES.slice(0, n);
+  const plays = n >= 8 ? PLAYS : SMALL.map(([t, who, pts]) => [t, who.filter((i) => i < n).length === 4 ? who : [0, 1, 2, 3], pts]);
+  const pt10 = names.map(() => 0);
+  const games = names.map(() => 0);
+  const hanchans = plays.map(([table, who, pts], k) => {
+    const rank = [...pts].map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+    who.forEach((m, i) => { pt10[m] += pts[i] * 10; games[m] += 1; });
+    return { no: k + 1, table, results: who.map((m, i) => ({ m, pt10: pts[i] * 10, top: rank[0] === i })) };
+  });
+  const fee = Math.round(10000 / n);
+  const chips = names.map((_, i) => [3, -2, 0, 5, -4, 1, -3, 0, 2, -2][i]);
+  const sum = chips.slice(0, n).reduce((a, b) => a + b, 0);
+  chips[n - 1] -= sum;
+  const people = names.map((name, i) => ({
+    name, games: games[i], pt10: pt10[i], chips: chips[i],
+    balance: pt10[i] * 5 + chips[i] * 200 - fee,
+  }));
+  return { names, hanchans, people };
+}
+
+const money = (v) => h('span', { class: signClass(v) }, formatMoney(v));
+
+// 案 2：対局の一覧（今と案）
+function listSection(s) {
+  const card = (date, title, count, people) => h('a', { class: 's-card', href: '#' },
+    h('div', { class: 's-head' }, h('strong', null, date), h('span', { class: 'title' }, title), h('span', { class: 'count' }, `${count} 半荘`)),
+    h('div', { class: 's-people' }, people.map((p) => h('div', { class: 's-person' },
+      h('div', { class: 'name' }, p.name), h('div', { class: 'money' }, money(p.balance))))));
+  const now = h('li', null, h('a', { class: 'list-item link', href: '#' }, h('div', { class: 'list-main' },
+    h('div', { class: 'card-head' }, h('strong', null, '12/26(土)'), h('span', { class: 'card-title' }, '忘年会'), h('span', { class: 'muted small' }, `${s.hanchans.length} 半荘`)),
+    h('div', { class: 'balances' }, s.people.map((p) => h('span', null, h('span', { class: 'muted' }, p.name), ' ', money(p.balance)))))));
+  const four = session(4);
+  return [
+    h('p', { class: 'mock-label' }, '2. 対局の一覧'),
+    h('p', { class: 'mock-note' }, '今：名前と収支が 1 行に詰まって折り返す'),
+    h('ul', { class: 'list' }, now),
+    h('p', { class: 'mock-note' }, '案：区切り線の下に、名前（小）と収支（大）を列をそろえて並べる。標準は 4 列、大は 3 列'),
+    h('div', { class: 'list' }, card('12/26(土)', '忘年会', s.hanchans.length, s.people), card('12/19(土)', '', 8, four.people)),
+  ];
+}
+
+// 案 3-A：横長の表（今の形）を大きく
+function tableA(s) {
+  const head = h('tr', null, h('th', null, ''), s.names.map((n) => h('th', null, n)));
+  const rows = s.hanchans.map((hc) => h('tr', null,
+    h('th', null, String(hc.no), hc.table ? h('span', { class: 'table-tag' }, hc.table) : null),
+    s.names.map((_, m) => {
+      const r = hc.results.find((x) => x.m === m);
+      return r ? h('td', { class: `${signClass(r.pt10)}${r.top ? ' top' : ''}` }, formatPt(r.pt10)) : h('td', { class: 'muted' }, '—');
+    })));
+  const foot = (label, f, cls = '') => h('tr', { class: cls }, h('th', null, label), s.people.map((p) => h('td', { class: signClass(f(p)) }, label === '計' ? formatPt(f(p)) : formatMoney(f(p)))));
+  return h('div', { class: 'table-wrap wide' }, h('table', { class: 'score' },
+    h('thead', null, head), h('tbody', null, rows),
+    h('tfoot', null, foot('計', (p) => p.pt10, 'total'), foot('収支', (p) => p.balance, 'balance'))));
+}
+
+// 案 3-B：半荘ごとのカード＋全員の合計（縦の表）
+function tableB(s) {
+  const cards = s.hanchans.map((hc) => h('div', { class: 'h-card' },
+    h('div', { class: 'h-no' }, h('div', null, `${hc.no}`), hc.table ? h('span', { class: 'table-tag' }, hc.table) : null),
+    h('div', { class: 'h-four' }, hc.results.map((r) => h('div', { class: `h-cell${r.top ? ' top' : ''}` },
+      h('div', { class: 'name' }, s.names[r.m]), h('div', { class: `pt ${signClass(r.pt10)}` }, formatPt(r.pt10)))))));
+  const sum = h('div', { class: 'table-wrap' }, h('table', { class: 'h-sum' },
+    h('thead', null, h('tr', null, h('th', null, ''), h('th', null, '半荘'), h('th', null, '計'), h('th', null, 'チップ'), h('th', null, '収支'))),
+    h('tbody', null, s.people.map((p) => h('tr', null,
+      h('th', null, p.name), h('td', { class: 'muted' }, String(p.games)), h('td', { class: signClass(p.pt10) }, formatPt(p.pt10)),
+      h('td', { class: signClass(p.chips) }, p.chips > 0 ? `+${p.chips}` : String(p.chips)), h('td', { class: `balance ${signClass(p.balance)}` }, formatMoney(p.balance)))))));
+  return [h('div', { class: 'h-list' }, cards), h('p', { class: 'mock-note' }, '全員の合計（ゲーム代込）'), sum];
+}
+
+function render() {
+  document.documentElement.className = state.fs;
+  for (const b of document.querySelectorAll('.mock-bar button')) {
+    const [k] = Object.keys(b.dataset);
+    b.classList.toggle('on', String(state[k]) === b.dataset[k]);
+  }
+  const s = session(state.n);
+  setChildren(document.getElementById('main'),
+    h('p', { class: 'mock-label' }, '1. 文字の大きさ'),
+    h('section', { class: 'card' },
+      h('h2', null, 'カードの見出し'),
+      h('label', { class: 'field' }, h('span', null, '入力欄の名前（今 13px）'), h('input', { value: '入力欄の文字（16px 以上のまま）' })),
+      h('p', { class: 'small muted' }, '補足の文（今 13px）。ルール：25,000 持ち 30,000 返し・ウマ 10-20・四捨五入'),
+      h('span', { class: 'tag' }, '名札（今 12px）')),
+    listSection(s),
+    h('p', { class: 'mock-label' }, `3. 対局画面の半荘の表（${state.plan === 'A' ? 'A 横長のまま' : 'B 半荘ごと'}・${state.n} 人）`),
+    h('p', { class: 'mock-note' }, state.plan === 'A'
+      ? '今の表のまま文字を大きくし、列を少し詰める。人数が多いと横にスクロールする（左の回の列は固定）'
+      : '1 半荘 1 段。打った 4 人だけを名前と pt で並べ、トップは太字。合計は全員分を縦の表で'),
+    state.plan === 'A' ? tableA(s) : tableB(s));
+}
+
+document.querySelector('.mock-bar').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const [k] = Object.keys(b.dataset);
+  state[k] = k === 'n' ? Number(b.dataset[k]) : b.dataset[k];
+  render();
+});
+render();
+</script>
+</body>
+</html>
