@@ -17,6 +17,47 @@ function tableTag(label) {
 // 入力表
 // ---------------------------------------------------------------------------
 
+// この人数から、横長の表の代わりに半荘ごとのカードで見せる（人数が多いと横に長く、打っていない人の「—」ばかりになるため）
+const CARDS_FROM = 7;
+
+// 半荘ごとのカード：1 半荘 1 段。打った 4 人だけを名前と pt で並べる（並びは参加者の列順、トップは太字）。
+// 合計 0 にならない半荘は黄色にして番号に「!」を付ける（横長の表と同じ）。
+// 下に全員の合計を縦の表で出す（半荘数・計・チップ・収支。収支はゲーム代込み）
+function hanchanCards(ctx, model, names) {
+  const { session, participants, hanchans, summary } = model;
+  const order = participants.map((p) => p.member_id);
+  const cards = hanchans.map((hc, i) => {
+    const pts = Object.values(hc.results).map((r) => toPt10(r.pt));
+    const ok = sum(pts) === 0;
+    const played = order.filter((m) => hc.results[m]);
+    return h('a', { class: `h-card${ok ? '' : ' warn'}`, href: `#/session/${session.id}/hanchan/${hc.hanchan.id}` },
+      h('div', { class: 'h-no' }, h('div', null, ok ? String(i + 1) : `${i + 1}!`), tableTag(tableLabelOf(hc.hanchan))),
+      h('div', { class: 'h-four' }, played.map((m) => {
+        const r = hc.results[m];
+        const pt10 = toPt10(r.pt);
+        return h('div', { class: `h-cell${r.rank === 1 ? ' top' : ''}` },
+          h('div', { class: 'name' }, names[order.indexOf(m)]),
+          h('div', { class: `pt ${signClass(pt10)}` }, formatPt(pt10)));
+      })));
+  });
+  const fees = [...new Set(summary.map((s) => s.fee))];
+  const feeNote = !session.game_fee ? 'ゲーム代なし'
+    : fees.length === 1 ? `収支はゲーム代（1 人 ${fees[0].toLocaleString('ja-JP')}P）込み` : '収支はゲーム代込み（負担額は人により違う。「チップ・ゲーム代」で確認）';
+  const total = h('div', { class: 'table-wrap' }, h('table', { class: 'h-sum' },
+    h('thead', null, h('tr', null, h('th', null, ''), h('th', null, '半荘'), h('th', null, '計'), h('th', null, 'チップ'), h('th', null, '収支'))),
+    h('tbody', null, summary.map((s, i) => h('tr', { 'data-fee': String(s.fee) },
+      h('th', null, names[i]),
+      h('td', { class: 'muted' }, String(s.games)),
+      h('td', { class: signClass(s.pt10) }, formatPt(s.pt10)),
+      h('td', { class: signClass(s.chips) }, s.chips > 0 ? `+${s.chips}` : String(s.chips)),
+      h('td', { class: `balance ${signClass(s.balance)}` }, formatMoney(s.balance)))))));
+  return h('div', { class: 'h-view' },
+    hanchans.length ? h('div', { class: 'h-list' }, cards) : h('p', { class: 'empty' }, '半荘はまだありません'),
+    h('h2', { class: 'h-sum-title' }, '全員の合計'),
+    total,
+    h('p', { class: 'muted small' }, feeNote));
+}
+
 export function sessionView(ctx, sessionId) {
   const { store } = ctx;
   const t = store.tables();
@@ -45,7 +86,7 @@ export function sessionView(ctx, sessionId) {
     h('th', null, label),
     values.map((v) => cell(format(v), signClass(v))));
 
-  const table = h('div', { class: 'table-wrap' }, h('table', { class: 'score' },
+  const table = participants.length >= CARDS_FROM ? hanchanCards(ctx, model, names) : h('div', { class: 'table-wrap' }, h('table', { class: 'score' },
     h('thead', null, h('tr', null, h('th', null, ''), names.map((n) => h('th', null, n)))),
     h('tbody', null, rows.length ? rows : h('tr', null, h('td', { class: 'muted', colspan: names.length + 1 }, '半荘はまだありません'))),
     h('tfoot', null,
@@ -78,7 +119,9 @@ export function sessionView(ctx, sessionId) {
       hanchans.length
         ? h('a', { class: 'button secondary block', href: `#/session/${sessionId}/share` }, '画像で共有')
         : null,
-      h('p', { class: 'muted small' }, '半荘の行をタップすると直せます。'),
+      h('p', { class: 'muted small' }, participants.length >= CARDS_FROM
+        ? '半荘をタップすると点数を見られます（直すときは「修正する」）。'
+        : '半荘の行をタップすると点数を見られます（直すときは「修正する」）。'),
     ),
   };
 }

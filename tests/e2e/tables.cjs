@@ -144,7 +144,8 @@ const step = (s) => console.log('▶', s);
     await synced();
     assert.deepEqual(labels(), ['', 'A', 'B', 'B']);
     assert.equal(JSON.stringify(readSheet(gas, 'results').map((r) => [r.id, r.pt, r.rank, r.deleted])), before);
-    assert.deepEqual(await page.$$eval('table.score tbody th', (ths) => ths.map((x) => x.textContent)), ['1', '2A', '3B', '4B']);
+    // 10 人の対局は半荘ごとのカードで見せる（番号の横に名札）
+    assert.deepEqual(await page.$$eval('.h-card .h-no', (ns) => ns.map((x) => x.textContent)), ['1', '2A', '3B', '4B']);
 
     step('   4 人の対局には卓の欄も名札も出ない');
     await openNew('s_four');

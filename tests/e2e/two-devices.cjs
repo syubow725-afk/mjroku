@@ -85,8 +85,10 @@ const SID = 's_two';
         await page.$eval('.confirm-sheet button.block:not(.secondary)', (b) => b.click()); // 確定する
         await page.waitForFunction((s) => location.hash === `#/session/${s}`, { timeout: 10000 }, SID);
       },
-      rows: () => page.$$eval('table.score tbody th', (ths) => ths.map((x) => x.textContent)),
-      foot: (label) => page.$$eval('table.score tfoot tr', (trs, l) => [...trs.find((t) => t.querySelector('th').textContent === l).querySelectorAll('td')].map((td) => Number(td.textContent.replace(/[,+]/g, ''))), label),
+      // 10 人の対局は半荘ごとのカード（番号＋名札）と、全員の合計の表（半荘・計・チップ・収支。ゲーム代は行の data-fee）
+      rows: () => page.$$eval('.h-card .h-no', (ns) => ns.map((x) => x.textContent)),
+      foot: (label) => page.$$eval('.h-sum tbody tr', (trs, l) => trs.map((tr) => (l === 'ゲーム代' ? -Number(tr.dataset.fee)
+        : Number(tr.querySelectorAll('td')[{ 計: 1, チップ: 2, 収支: 3 }[l]].textContent.replace(/[,+]/g, '')))), label),
     };
     await page.goto('http://localhost:8791/');
     await page.waitForFunction(() => location.hash === '#/settings' && document.querySelector('input[type=url]'));

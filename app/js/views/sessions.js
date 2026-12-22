@@ -66,22 +66,21 @@ export function sessionsView(ctx) {
         h('input', { type: 'date', value: filter.to, onchange: change('to') }))
     : null;
 
-  // 対局カード：日付・タイトル・半荘数と、参加者ごとの収支。
-  // 半荘のない対局は成績の集計に入らないので、収支の代わりにそう出す
+  // 対局カード：1 段目に日付・タイトル・半荘数、区切り線の下に参加者の名前（小）と収支（大）を列をそろえて並べる
+  // （標準は 4 列、文字「大」は 3 列）。半荘のない対局は成績の集計に入らないので、収支の代わりにそう出す
   const models = sessions.map((s) => buildSession(t, s.id));
   const items = models.map(({ session: s, summary, hanchans }) => {
     const empty = !hanchans.length;
-    return h('li', null, h('a', { class: `list-item link${empty ? ' no-hanchan' : ''}`, href: `#/session/${s.id}` },
-      h('div', { class: 'list-main' },
-        h('div', { class: 'card-head' },
-          h('strong', null, formatDate(s.date)),
-          h('span', { class: 'card-title' }, s.title || ''),
-          empty ? h('span', { class: 'tag' }, '半荘なし') : h('span', { class: 'muted small' }, `${hanchans.length} 半荘`)),
-        empty
-          ? h('div', { class: 'list-sub' }, `成績の集計に入りません（${summary.map((r) => memberName(t, r.memberId)).join('・')}）`)
-          : h('div', { class: 'balances' }, summary.map((r) => h('span', null,
-              h('span', { class: 'muted' }, memberName(t, r.memberId)), ' ',
-              h('span', { class: signClass(r.balance) }, formatMoney(r.balance))))))));
+    return h('li', null, h('a', { class: `s-card${empty ? ' no-hanchan' : ''}`, href: `#/session/${s.id}` },
+      h('div', { class: 's-head' },
+        h('strong', null, formatDate(s.date)),
+        h('span', { class: 's-title' }, s.title || ''),
+        empty ? h('span', { class: 'tag' }, '半荘なし') : h('span', { class: 's-count' }, `${hanchans.length} 半荘`)),
+      empty
+        ? h('p', { class: 's-empty' }, `成績の集計に入りません（${summary.map((r) => memberName(t, r.memberId)).join('・')}）`)
+        : h('div', { class: 's-people' }, summary.map((r) => h('div', { class: 's-person' },
+            h('div', { class: 'name' }, memberName(t, r.memberId)),
+            h('div', { class: `money ${signClass(r.balance)}` }, formatMoney(r.balance)))))));
   });
   const counted = models.filter((m) => m.hanchans.length).length;
 

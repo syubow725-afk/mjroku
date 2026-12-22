@@ -446,3 +446,37 @@ input[type=checkbox] { width: auto; margin: 0 6px 0 0; transform: scale(1.3); }
 .confirm-lines { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; margin: 0; font-size: calc(var(--fs) * 1.06); }
 .confirm-lines dt { overflow-wrap: anywhere; }
 .confirm-lines dd { margin: 0; text-align: right; font-weight: bold; font-variant-numeric: tabular-nums; }
+
+/* ---- 対局の一覧：対局ごとのカード（1 段目に日付・タイトル・半荘数、下に名前と収支を列をそろえて） ---- */
+.s-card { display: block; padding: 12px 12px 10px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; color: var(--text); text-decoration: none; }
+.s-head { display: flex; align-items: baseline; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.s-head strong { font-size: calc(var(--fs) * 1.06); white-space: nowrap; }
+.s-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-count { color: var(--muted); font-size: calc(var(--fs) * 0.88); white-space: nowrap; }
+.s-people { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; align-items: end; }
+:root.font-large .s-people { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.s-person { min-width: 0; }
+.s-person .money { font-weight: bold; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s-empty { margin: 0; color: var(--muted); font-size: calc(var(--fs) * 0.88); overflow-wrap: anywhere; }
+.s-card.no-hanchan { border-left-color: var(--border); }
+
+/* ---- 対局画面（7 人以上）：半荘ごとのカードと全員の合計 ---- */
+.h-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.h-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.h-card { display: grid; grid-template-columns: 2.6em minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; }
+.h-card.warn { background: var(--warn-bg); }
+.h-no { text-align: center; color: var(--muted); font-size: calc(var(--fs) * 0.88); line-height: 1.2; }
+.h-no .table-tag { margin: 2px 0 0; }
+.h-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 6px; align-items: end; } /* 名前が 2 行になっても pt の高さをそろえる */
+.h-cell { min-width: 0; text-align: center; }
+.h-cell .pt { font-size: calc(var(--fs) * 1.06); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.h-cell.top .pt { font-weight: bold; }
+.h-sum-title { margin: 8px 0 0; font-size: calc(var(--fs) * 1); }
+.h-sum { width: 100%; border-collapse: collapse; background: var(--surface); font-variant-numeric: tabular-nums; }
+.h-sum th, .h-sum td { padding: 8px 5px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.h-sum tbody th { text-align: left; font-weight: normal; max-width: 4.6em; overflow: hidden; text-overflow: ellipsis; } /* 文字「大」でも 5 列が幅 375px に収まるように */
+.h-sum thead th { color: var(--muted); font-weight: normal; font-size: calc(var(--fs) * 0.82); }
+.h-sum td.balance { font-weight: bold; }
+
+/* 長い名前は切らずに 2 行まで折り返す（一覧とカードの名前） */
+.s-person .name, .h-cell .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; color: var(--muted); font-size: calc(var(--fs) * 0.82); }

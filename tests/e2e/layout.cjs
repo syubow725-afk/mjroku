@@ -93,6 +93,9 @@ const NAMES = ['ハル', 'ナツ', 'アキ', 'フユ', 'ミナミカゼサン', 
             const tinyText = [...document.querySelectorAll('main *')]
               .filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getClientRects().length && !e.closest('svg, .cal-value') && px(e) < 13)
               .map((e) => `${String(e.className).split(' ')[0] || e.tagName.toLowerCase()}:${px(e).toFixed(1)}`);
+            // 7 人以上の合計の表は、横にスクロールせずに全部の列が見えること（横長の表 .score だけはスクロールしてよい）
+            const sumWide = [...document.querySelectorAll('.h-sum')].some((t) => t.closest('.table-wrap').scrollWidth > t.closest('.table-wrap').clientWidth + 1);
+            if (sumWide) wide.push('table.h-sum（合計の表が横にスクロールする）');
             return { pageWide: document.documentElement.scrollWidth > vw, wide: [...new Set(wide)].slice(0, 5), smallInputs, tinyText: [...new Set(tinyText)].slice(0, 5) };
           });
           const where = `${dark ? '暗' : '明'}・${size}・${hash}`;
