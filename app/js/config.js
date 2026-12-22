@@ -69,6 +69,18 @@ export function setLastTable(sessionId, label) {
   try { localStorage.setItem(TABLE_KEY, JSON.stringify({ sessionId, label })); } catch { /* 覚えられなくても選び直せる */ }
 }
 
+// 文字の大きさ（端末ごと）。'standard'（標準）か 'large'（大）。index.html が起動前に読んで html に font-large を付ける
+const FONT_KEY = 'mjroku.fontSize';
+
+export function getFontSize() {
+  try { return localStorage.getItem(FONT_KEY) === 'large' ? 'large' : 'standard'; } catch { return 'standard'; }
+}
+
+export function setFontSize(size) {
+  try { localStorage.setItem(FONT_KEY, size); } catch { /* 覚えられなくても今の画面は変わる */ }
+  document.documentElement.classList.toggle('font-large', size === 'large');
+}
+
 export function isConfigured(config = getConfig()) {
   return Boolean(config.gasUrl && config.passcode);
 }

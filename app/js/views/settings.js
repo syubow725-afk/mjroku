@@ -1,7 +1,7 @@
 // 設定画面：自分の名前、GAS の URL、合言葉（端末にいくつでも持てる）、グループ（役割・規定半荘数）、管理への入口、同期の状況
 import { h, setChildren } from '../util.js';
 import * as api from '../api.js';
-import { getConfig, setConfig, getKeys, setKeys, keyEntry, mergeKey, groupChoices, isSiteManaged } from '../config.js';
+import { getConfig, setConfig, getKeys, setKeys, keyEntry, mergeKey, groupChoices, isSiteManaged, getFontSize, setFontSize } from '../config.js';
 
 export function settingsView(ctx) {
   const { store } = ctx;
@@ -117,6 +117,7 @@ export function settingsView(ctx) {
         h('label', { class: 'field' }, passLabel, pass),
         saveButton,
         message),
+      fontSizeCard(),
       keyList,
       roleArea,
       h('section', { class: 'card' }, h('h2', null, '同期'), status, actions),
@@ -124,6 +125,18 @@ export function settingsView(ctx) {
       versionCheck(ctx),
     ),
   };
+}
+
+// 文字の大きさ（この端末だけ）。押すとすぐ変わる
+function fontSizeCard() {
+  const buttons = h('div', { class: 'picker' });
+  const render = () => setChildren(buttons, [['standard', '標準'], ['large', '大']].map(([size, label]) => h('button', {
+    type: 'button', class: getFontSize() === size ? 'chip on' : 'chip', 'data-font-size': size, 'aria-pressed': String(getFontSize() === size),
+    onclick: () => { setFontSize(size); render(); },
+  }, label)));
+  render();
+  return h('section', { class: 'card' }, h('h2', null, '文字の大きさ'), buttons,
+    h('p', { class: 'muted small' }, 'この端末だけに効きます。'));
 }
 
 // この端末の合言葉の一覧。合言葉そのものは出さず、開けるグループで見分ける
