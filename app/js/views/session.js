@@ -85,7 +85,28 @@ export function sessionView(ctx, sessionId) {
 
 // ---------------------------------------------------------------------------
 // 半荘の入力（pt 直接入力／素点入力。仕様書 5.3）
+//
+// 点数の簡易ロック（仕様書 5.3.1）：新しい半荘は「保存」で 4 人の名前・点数・卓を見せて「確定する／戻る」を聞く。
+// 保存済みの半荘は見るだけにして、「修正する」を押したときだけ直す・消すことができる。
+// 誤って触って点数が変わるのを防ぐためのもので、解除は誰でもできる（データ・GAS には何も足さない）
 // ---------------------------------------------------------------------------
+
+// 画面の上に重ねる確認。lines は [左, 右] の行。押したボタンで true（確定）／false（戻る）を返す
+function confirmSheet({ title, lines, note }) {
+  return new Promise((resolve) => {
+    const close = (ok) => { overlay.remove(); resolve(ok); };
+    const ok = h('button', { type: 'button', class: 'block', onclick: () => close(true) }, '確定する');
+    const overlay = h('div', { class: 'sheet-backdrop', onclick: (e) => { if (e.target === overlay) close(false); } },
+      h('div', { class: 'confirm-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('h2', null, title),
+        h('dl', { class: 'confirm-lines' }, lines.map(([k, v, cls]) => [h('dt', null, k), h('dd', { class: cls || '' }, v)])),
+        note ? h('p', { class: 'muted small' }, note) : null,
+        ok,
+        h('button', { type: 'button', class: 'block secondary', onclick: () => close(false) }, '戻る')));
+    document.body.append(overlay);
+    ok.focus();
+  });
+}
 
 const SEAT_NAMES = ['東', '南', '西', '北']; // 0＝起家
 
@@ -103,6 +124,7 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
   const scoreTotalH = (rule.start * 4) / 100; // 4 人の素点の合計（100 点単位）。25,000 持ちなら 1,000
 
   const memberIds = participants.map((p) => p.member_id);
+  let locked = Boolean(target); // 保存済みの半荘は「修正する」を押すまで見るだけ
 
   // 卓：2 卓を回せる人数の対局だけ欄を出す。編集ならその半荘の卓、新規ならこの端末で前に選んだ卓 → 直前の半荘の卓
   const withTables = showTableChoice({ supported: store.features.table_label, memberCount: participants.length, hanchans: model.hanchans });
@@ -310,7 +332,8 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
   }
   if (withTables) renderTables();
 
-  const save = () => {
+  const save = async () => {
+    if (locked) return;
     const { active, values, filled } = readActive();
     if (active.length !== 4) {
       alert('対局する人を 4 人にしてください');
@@ -338,6 +361,18 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
       entries = computeScore(active, filled);
     }
 
+    // 新しい半荘は、書く前に 4 人の名前・点数・卓を見せて確かめる
+    if (!target) {
+      const yen = (v) => v.toLocaleString('ja-JP');
+      const lines = [
+        ...(withTables ? [['卓', table ? `${table} 卓` : 'なし']] : []),
+        ...entries.map((e, i) => [active[i].name,
+          mode === 'pt' ? formatPt(e.pt10) : `${yen(e.rawScore)} 点 → ${formatPt(e.pt10)}（${e.rank}着）`, signClass(e.pt10)]),
+      ];
+      const done = await confirmSheet({ title: `${index + 1} 回目を保存します`, lines, note: '保存した半荘は、あとで「修正する」を押すと直せます。' });
+      if (!done) return;
+    }
+
     const hanchanId = target?.hanchan.id || newId('h');
     // 画面を開いたまま打っている間にほかの端末の半荘が届くので、番号は保存するときの最新のデータで決める
     const seq = target?.hanchan.seq ?? nextSeq(store.tables(), sessionId);
@@ -355,19 +390,36 @@ export function hanchanView(ctx, sessionId, hanchanKey) {
   };
 
   const remove = () => {
+    if (locked) return;
     if (!confirm(`${index + 1} 回目を削除しますか？`)) return;
     store.write({ hanchans: [{ id: target.hanchan.id, deleted: true }] });
     ctx.replace(`#/session/${sessionId}`);
   };
 
-  const body = h('div', null,
+  // 入力欄とボタンは fieldset にまとめ、鍵がかかっている間は fieldset ごと押せなくする
+  const form = h('fieldset', { class: 'hanchan-form' },
     withTables ? h('section', { class: 'card table-choice' }, h('h2', null, '卓'), tableButtons, tableNote) : null,
     h('div', { class: 'segmented' }, modeButtons.pt, modeButtons.score),
-    h('section', { class: 'card' }, help, list, totalLine),
-    h('button', { type: 'button', class: 'block', onclick: save }, '保存'),
-    target ? h('button', { type: 'button', class: 'block danger', onclick: remove }, 'この半荘を削除') : null);
+    h('section', { class: 'card' }, help, list, totalLine));
+  const lockNote = h('p', { class: 'lock-note' }, '保存済みの半荘です。点数を直す・消すときは「修正する」を押してください。');
+  const unlockButton = h('button', {
+    type: 'button', class: 'block secondary',
+    onclick: () => { locked = false; applyLock(); },
+  }, '修正する');
+  const saveButton = h('button', { type: 'button', class: 'block', onclick: save }, '保存');
+  const removeButton = target ? h('button', { type: 'button', class: 'block danger', onclick: remove }, 'この半荘を削除') : null;
+  function applyLock() {
+    form.disabled = locked;
+    form.classList.toggle('locked', locked);
+    lockNote.hidden = !locked;
+    unlockButton.hidden = !locked;
+    saveButton.hidden = locked;
+    if (removeButton) removeButton.hidden = locked;
+  }
+  const body = h('div', null, lockNote, form, unlockButton, saveButton, removeButton);
 
   update();
+  applyLock();
 
   return { title: `${index + 1} 回目`, back: `#/session/${sessionId}`, body };
 }

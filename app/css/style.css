@@ -432,3 +432,17 @@ input[type=checkbox] { width: auto; margin: 0 6px 0 0; transform: scale(1.3); }
 .table-tag { display: inline-block; min-width: 1.5em; margin-left: 4px; padding: 0 3px; border-radius: 4px; background: var(--muted); color: var(--surface); font-size: calc(var(--fs) * 0.8); font-weight: bold; text-align: center; }
 .table-choice .chip { min-width: 44px; justify-content: center; }
 .table-choice p { margin: 8px 0 0; }
+
+/* ---- 点数の簡易ロック（半荘の入力） ---- */
+.hanchan-form { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.hanchan-form.locked input { opacity: 1; background: var(--surface); color: var(--text); } /* 見るだけでも点数は読みやすく */
+.hanchan-form.locked button { opacity: 0.55; }
+.lock-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--chip-on); font-size: calc(var(--fs) * 0.88); }
+
+/* ---- 確認の画面（新しい半荘の保存の前） ---- */
+.sheet-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; }
+.confirm-sheet { width: 100%; max-width: 480px; max-height: 90vh; overflow: auto; background: var(--surface); color: var(--text); border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 10px; }
+.confirm-sheet h2 { margin: 0; font-size: calc(var(--fs) * 1.06); }
+.confirm-lines { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; margin: 0; font-size: calc(var(--fs) * 1.06); }
+.confirm-lines dt { overflow-wrap: anywhere; }
+.confirm-lines dd { margin: 0; text-align: right; font-weight: bold; font-variant-numeric: tabular-nums; }

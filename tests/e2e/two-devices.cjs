@@ -77,8 +77,12 @@ const SID = 's_two';
           el.dispatchEvent(new Event('input'));
         }), want, pts);
       },
-      save: async () => {
+      // 新しい半荘は確認の画面で「確定する」を押す。チップ・ゲーム代の保存には確認の画面がない（confirm: false）
+      save: async ({ confirm = true } = {}) => {
         await click('保存');
+        if (!confirm) return page.waitForFunction((s) => location.hash === `#/session/${s}`, { timeout: 10000 }, SID);
+        await page.waitForSelector('.confirm-sheet');
+        await page.$eval('.confirm-sheet button.block:not(.secondary)', (b) => b.click()); // 確定する
         await page.waitForFunction((s) => location.hash === `#/session/${s}`, { timeout: 10000 }, SID);
       },
       rows: () => page.$$eval('table.score tbody th', (ths) => ths.map((x) => x.textContent)),
@@ -159,7 +163,7 @@ const SID = 's_two';
     assert.ok(one.dialogs.at(-1).includes('超えています'), one.dialogs.at(-1));
     assert.equal(await one.page.evaluate(() => location.hash), `#/session/${SID}/chips`, '保存せずに画面に残る');
     await setFee(0, '500'); // 1 人だけ 500 にして保存（これはできる）
-    await one.save(); await one.synced();
+    await one.save({ confirm: false }); await one.synced();
     assert.equal((await one.foot('ゲーム代'))[0], -500);
 
     step('   500 を残したまま総額を 0 にするのも止める。消してからなら 0 にできて、全員 0 になる');
@@ -172,7 +176,7 @@ const SID = 's_two';
     assert.ok(one.dialogs.at(-1).includes('500P が、総額 0P を超えています'), one.dialogs.at(-1));
     await one.open(`#/session/${SID}/chips`, '.entry input');
     await setFee(0, '');
-    await one.save(); await one.synced();
+    await one.save({ confirm: false }); await one.synced();
     await setTotal('0');
     await one.page.waitForFunction((s) => location.hash === `#/session/${s}`, {}, SID);
     await one.synced();

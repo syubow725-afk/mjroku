@@ -72,6 +72,7 @@ const step = (s) => console.log('▶', s);
       el.dispatchEvent(new Event('input'));
     }), want, pts);
     await page.$$eval('button', (bs) => bs.find((b) => b.textContent.trim() === '保存').click());
+    await page.waitForSelector('.confirm-sheet'); await page.$eval('.confirm-sheet button.block:not(.secondary)', (b) => b.click()); // 確定する
     await page.waitForFunction((s) => location.hash === `#/session/${s}`, { timeout: 10000 }, sid);
     await synced();
   };
@@ -134,6 +135,8 @@ const step = (s) => console.log('▶', s);
     const before = JSON.stringify(readSheet(gas, 'results').map((r) => [r.id, r.pt, r.rank, r.deleted]));
     await open(`#/session/s_ten/hanchan/${hs[3].id}`, '.table-choice');
     assert.equal(await chosen(), 'A');
+    assert.equal(await page.$eval('fieldset.hanchan-form', (f) => f.disabled), true, '保存済みの半荘は見るだけ');
+    await page.$$eval('main button', (bs) => bs.find((b) => b.textContent.trim() === '修正する').click());
     await chooseTable('B');
     assert.equal(await playing(), 'ABCI', '編集では対局者を入れ替えない');
     await page.$$eval('button', (bs) => bs.find((b) => b.textContent.trim() === '保存').click());

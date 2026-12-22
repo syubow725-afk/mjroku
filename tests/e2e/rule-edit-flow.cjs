@@ -60,6 +60,7 @@ const SCORES = ['2', '12', '300', '686']; // 100 点単位：200／1,200／30,00
     for (const el of all) if (await el.evaluate((e) => e.offsetParent !== null)) visible.push(el);
     for (let i = 0; i < 4; i++) await setValue(visible[i], SCORES[i]);
     await page.$$eval('button', (bs) => bs.find((b) => b.textContent.trim() === '保存').click());
+    await page.waitForSelector('.confirm-sheet'); await page.$eval('.confirm-sheet button.block:not(.secondary)', (b) => b.click()); // 確定する
     await page.waitForFunction((s) => location.hash === `#/session/${s}`, { timeout: 10000 }, sid);
     await synced();
     return sid;
